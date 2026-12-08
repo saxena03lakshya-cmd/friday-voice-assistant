@@ -1,0 +1,177 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  html,body{margin:0;padding:0;background:transparent;overflow:hidden;width:100%;height:100%}
+  canvas{display:block}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// FRIDAY arc-reactor HUD — original design (orange rings, segmented band, teal accent arc).
+// Driven by window.hud({state, level, text}) messages from FridayHUD.swift (UDP from Python).
+const C = document.getElementById('c'), X = C.getContext('2d');
+const W = 360, H = 420, CX = 180, CY = 178, R = 166;
+const OR = '#FF7A1A', DEEP = '#C8500A', TEAL = '#2EC4B6', TXT = '#FFF4EA';
+let dpr = 1;
+function resize(){ dpr = window.devicePixelRatio || 1; C.width = W*dpr; C.height = H*dpr; C.style.width = W+'px'; C.style.height = H+'px'; }
+resize(); window.addEventListener('resize', resize);
+
+const S = { state:'hidden', vis:0, target:0, lvl:0, lvlT:0, text:'', spin:0, spin2:0, spinT:0,
+            hideAt:0, shut:0, running:false, last:0, icon:false };
+const rad = d => d*Math.PI/180;
+
+function arc(r, a0, a1, w, color, alpha){ X.globalAlpha = alpha; X.strokeStyle = color; X.lineWidth = w;
+  X.beginPath(); X.arc(0,0,r,a0,a1); X.stroke(); }
+
+function drawReactor(t){
+  const st = S.state, L = S.lvl;
+  // disc + glow
+  X.save();
+  X.shadowColor = 'rgba(255,122,26,0.38)'; X.shadowBlur = 14 + L*22;
+  const g = X.createRadialGradient(0,0,20,0,0,R);
+  g.addColorStop(0,'rgba(40,20,10,0.88)'); g.addColorStop(1,'rgba(14,8,5,0.9)');
+  X.fillStyle = g; X.globalAlpha = 1; X.beginPath(); X.arc(0,0,R,0,Math.PI*2); X.fill();
+  X.restore();
+
+  // faint grid inside disc
+  X.save(); X.beginPath(); X.arc(0,0,R-4,0,Math.PI*2); X.clip();
+  X.globalAlpha = 0.05; X.strokeStyle = OR; X.lineWidth = 1;
+  for (let v=-R; v<=R; v+=14){ X.beginPath(); X.moveTo(v,-R); X.lineTo(v,R); X.stroke(); X.beginPath(); X.moveTo(-R,v); X.lineTo(R,v); X.stroke(); }
+  X.restore();
+
+  const a = S.spin, b = S.spin2;
+  // outer ring + ticks
+  arc(158, 0, Math.PI*2, 2.2, OR, 0.95);
+  X.save(); X.rotate(a*0.6);
+  for (let i=0;i<60;i++){ const ang = rad(i*6), long = i%5===0;
+    X.globalAlpha = long?0.95:0.55; X.strokeStyle = OR; X.lineWidth = long?2:1.2;
+    const r0 = long?141:146, r1 = 152;
+    X.beginPath(); X.moveTo(Math.cos(ang)*r0, Math.sin(ang)*r0); X.lineTo(Math.cos(ang)*r1, Math.sin(ang)*r1); X.stroke(); }
+  X.restore();
+
+  // thick segmented band (240 deg, 18 segments)
+  X.save(); X.rotate(-b + rad(150));
+  const segs = 18, span = 240/segs, gap = 2.6;
+  const chase = Math.floor(t*22) % segs;
+  for (let i=0;i<segs;i++){
+    let alpha = 0.42, col = DEEP;
+    if (st==='listening'){ const lit = Math.round((0.15 + L*1.1)*segs); if (i < lit){ col = OR; alpha = 0.95; } }
+    else if (st==='thinking'){ const d = (i - chase + segs) % segs; if (d < 4){ col = OR; alpha = 1 - d*0.2; } else alpha = 0.22; }
+    else if (st==='speaking'){ col = OR; alpha = 0.55 + L*0.45; }
+    else { col = OR; alpha = 0.75; }
+    arc(122, rad(i*span), rad((i+1)*span - gap), 17, col, alpha);
+  }
+  X.restore();
+
+  // teal accent arc + 3-dot cluster
+  X.save(); X.rotate(S.spinT);
+  arc(138, rad(-160), rad(-90), 4, TEAL, 0.95);
+  X.fillStyle = TEAL; X.globalAlpha = 0.95;
+  for (let k=0;k<3;k++){ const ang = rad(-168 - k*5.5); X.beginPath(); X.arc(Math.cos(ang)*138, Math.sin(ang)*138, 2.6, 0, Math.PI*2); X.fill(); }
+  X.restore();
+
+  // second thin ring with gaps
+  X.save(); X.rotate(a*1.3);
+  arc(104, rad(10), rad(110), 1.6, OR, 0.85); arc(104, rad(130), rad(250), 1.6, OR, 0.85); arc(104, rad(270), rad(350), 1.6, OR, 0.85);
+  X.restore();
+  // inner thick ring
+  arc(93, 0, Math.PI*2, 6, DEEP, 0.55 + (st==='speaking'? L*0.4 : 0));
+
+  // dot clusters at 45 deg offsets
+  X.fillStyle = OR;
+  for (const d of [45,135,225,315]){ for (let k=0;k<4;k++){ const ang = rad(d + (k-1.5)*3.2);
+    X.globalAlpha = 0.85; X.beginPath(); X.arc(Math.cos(ang)*113, Math.sin(ang)*113, 1.8, 0, Math.PI*2); X.fill(); } }
+
+  // inner circles + crosshair
+  for (const r of [76,60,44]) arc(r, 0, Math.PI*2, 1, OR, 0.16);
+  X.globalAlpha = 0.13; X.strokeStyle = OR; X.lineWidth = 1;
+  X.beginPath(); X.moveTo(-84,0); X.lineTo(84,0); X.moveTo(0,-84); X.lineTo(0,84); X.stroke();
+
+  // inner glow (pulses with voice / mic)
+  const glow = X.createRadialGradient(0,0,0,0,0,88);
+  glow.addColorStop(0, `rgba(255,150,70,${0.10 + L*0.45})`); glow.addColorStop(1, 'rgba(255,122,26,0)');
+  X.globalAlpha = 1; X.fillStyle = glow; X.beginPath(); X.arc(0,0,88,0,Math.PI*2); X.fill();
+
+  // centre wordmark with manual letter spacing
+  const word = 'F.R.I.D.A.Y.';
+  X.font = '700 27px "Avenir Next Condensed", "Avenir Next", "Helvetica Neue", sans-serif';
+  X.textBaseline = 'middle';
+  const sp = 2.6; let total = 0; for (const ch of word) total += X.measureText(ch).width + sp; total -= sp;
+  let x = -total/2;
+  X.shadowColor = 'rgba(255,180,120,0.9)'; X.shadowBlur = 10 + L*16;
+  X.fillStyle = TXT; X.globalAlpha = 0.92 + L*0.08;
+  for (const ch of word){ X.fillText(ch, x, 1); x += X.measureText(ch).width + sp; }
+  X.shadowBlur = 0;
+}
+
+function wrap(text, maxW){
+  const words = text.split(/\s+/), lines = []; let cur = '';
+  for (const w of words){ const tryL = cur ? cur+' '+w : w; if (X.measureText(tryL).width > maxW && cur){ lines.push(cur); cur = w; } else cur = tryL; }
+  if (cur) lines.push(cur);
+  if (lines.length > 2){ lines.length = 2; lines[1] = lines[1].replace(/\s*\S*$/, '') + '…'; }
+  return lines;
+}
+
+function drawCaption(){
+  if (!S.text || S.icon) return;
+  X.font = '500 14px -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif';
+  const lines = wrap(S.text, 300); const lh = 19, h = lines.length*lh + 14;
+  let w = 0; for (const l of lines) w = Math.max(w, X.measureText(l).width); w += 28;
+  const y0 = 358;
+  X.globalAlpha = 0.86; X.fillStyle = 'rgba(16,9,5,0.85)'; X.strokeStyle = 'rgba(255,122,26,0.55)'; X.lineWidth = 1;
+  X.beginPath(); X.roundRect(CX - w/2, y0, w, h, 12); X.fill(); X.stroke();
+  X.globalAlpha = 1; X.fillStyle = TXT; X.textAlign = 'center'; X.textBaseline = 'top';
+  lines.forEach((l,i) => X.fillText(l, CX, y0 + 7 + i*lh));
+  X.textAlign = 'left';
+}
+
+function frame(now){
+  const dt = Math.min(0.05, (now - (S.last||now))/1000); S.last = now; const t = now/1000;
+  if (S.hideAt && now >= S.hideAt){ S.hideAt = 0; S.state = 'hidden'; S.target = 0; }
+  S.vis += (S.target - S.vis) * Math.min(1, dt*10);
+  S.lvl += (S.lvlT - S.lvl) * Math.min(1, dt*14);
+  const fast = S.state==='thinking' ? 1 : 0;
+  S.spin += dt*(0.12 + S.lvl*0.4); S.spin2 += dt*(0.18 + fast*0.6); S.spinT += dt*(0.5 + fast*5.5);
+
+  X.setTransform(dpr,0,0,dpr,0,0); X.clearRect(0,0,W,H);
+  let scale = 0.85 + 0.15*S.vis, alpha = S.vis;
+  if (S.shut){ const p = Math.min(1, (now - S.shut)/800); scale *= 1 - 0.8*p; alpha *= 1 - p; S.spin2 += dt*8; }
+  if (alpha > 0.003){
+    X.save(); X.globalAlpha = 1; X.translate(CX, CY); X.scale(scale, scale);
+    X.save(); X.globalAlpha = alpha; X.filter = 'none';
+    X.globalCompositeOperation = 'source-over';
+    X.restore();
+    X.globalAlpha = alpha;
+    const ga = X.globalAlpha;
+    // draw reactor into the faded context
+    X.save(); X.globalAlpha = ga; drawReactor(t); X.restore();
+    X.restore();
+    X.save(); X.globalAlpha = alpha; drawCaption(); X.restore();
+    // apply overall fade
+    if (alpha < 1){ X.globalCompositeOperation = 'destination-in'; X.fillStyle = `rgba(0,0,0,${alpha})`; X.fillRect(0,0,W,H); X.globalCompositeOperation = 'source-over'; }
+  }
+  if (S.target === 0 && S.vis < 0.003 && !S.icon){ S.running = false; X.clearRect(0,0,W,H); return; }  // idle: zero work
+  requestAnimationFrame(frame);
+}
+function kick(){ if (!S.running){ S.running = true; S.last = 0; requestAnimationFrame(frame); } }
+
+window.hud = function(m){
+  if (m.level !== undefined) S.lvlT = m.level;
+  if (m.text !== undefined) S.text = m.text;
+  if (!m.state) { if (S.running) return; else return; }
+  const st = m.state;
+  if (st === 'speak_end'){ if (S.state === 'speaking') S.hideAt = performance.now() + 1700; S.lvlT = 0; return; }
+  S.hideAt = 0;
+  if (st === 'done'){ S.hideAt = performance.now() + 1500; S.lvlT = 0; kick(); return; }
+  if (st === 'hidden'){ S.state = 'hidden'; S.target = 0; kick(); return; }
+  if (st === 'shutdown'){ S.state = 'speaking'; S.target = 1; S.vis = Math.max(S.vis, 0.6); S.shut = performance.now(); kick(); return; }
+  if (st === 'listening' && S.state !== 'listening') S.text = m.text !== undefined ? m.text : 'Listening…';
+  if (st === 'icon'){ S.icon = true; S.state = 'idle'; S.vis = 1; S.target = 1; S.text = ''; kick(); return; }
+  S.state = st; S.target = 1; kick();
+};
+// preview in a browser: open index.html#listening (or #thinking, #speaking, #icon)
+if (location.hash) { const st = location.hash.slice(1); document.body.style.background = '#1b1b1b';
+  window.hud({state: st, text: st==='speaking' ? 'Opening Chrome.' : st==='thinking' ? 'Friday, open Chrome' : undefined});
+  if (st==='listening'||st==='speaking') setInterval(()=>window.hud({level: 0.3+0.5*Math.abs(Math.sin(performance.now()/180))}), 60); }
+</script>
+</body></html>

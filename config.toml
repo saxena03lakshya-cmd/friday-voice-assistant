@@ -1,0 +1,42 @@
+[user]
+name = "Lakshya"        # FRIDAY's creator and master
+city = "Delhi"          # for weather; user may change
+country_code = "+91"    # default phone country code for messaging
+
+[llm]
+model = "qwen2.5-coder:7b"
+fallback_model = "llama3.2:3b"
+url = "http://localhost:11434"
+keep_alive = -1  # stay loaded while FRIDAY runs (no 20-30 s reload after an idle hour); power-off unloads it
+
+[voice]
+engine = "kokoro"       # kokoro | say
+kokoro_voice = "af_heart"
+kokoro_lang = "en-us"
+speed = 0.95
+say_voice = "Daniel"
+
+[wake]
+engine = "transcript"
+words = ["friday", "hey friday", "ok friday"]
+
+[stt]
+model = "models/ggml-small.en-q5_1.bin"
+tiny_model = "models/ggml-tiny.en-q5_1.bin"
+threads = 6
+
+[listen]
+silence_seconds = 0.55
+max_seconds = 12
+followup_seconds = 5
+
+[news]
+rss = "https://feeds.bbci.co.uk/news/rss.xml"
+
+[messaging]
+confirm_before_send = true
+test_contact = ""
+
+[hud]
+enabled = true
+position = "bottom-right"   # bottom-right | center

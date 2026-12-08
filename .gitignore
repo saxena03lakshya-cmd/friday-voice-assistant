@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+models/
+logs/
+state.json
+*.wav
+.DS_Store
+jarvis.pid
+state/test_command.txt

@@ -1,0 +1,31 @@
+# FRIDAY custom voice commands -- teach her your own routines here. No restart needed.
+# Each [[command]] block: what you SAY, what she DOES (tools run in order), and what she REPLIES.
+# "Friday", "please", "can you" are ignored when matching, and small mishearings are tolerated.
+#
+# Tools you can use in `do` (with their arguments):
+#   open_app name=..           close_app name=..          open_site / search_web query=.. browser="chrome"
+#   play_song query=..          play_media                 pause_media     next_track
+#   set_volume level=0-100     brightness direction="up"/"down"/"max"
+#   dark_mode mode="on"/"off"  wifi on=true/false         bluetooth on=true/false
+#   set_alarm when="7 am tomorrow" label=..               send_whatsapp contact_name=.. message=..
+#   open_path path="~/Downloads"     get_weather   get_battery   take_screenshot   lock_screen   run_shortcut name=..
+#
+# Examples -- delete the leading "# " on a block to switch it on:
+#
+# [[command]]
+# say   = ["study mode", "let's study", "focus mode"]
+# do    = [{tool = "set_volume", level = 25},
+#          {tool = "open_app", name = "Notion"},
+#          {tool = "play_song", query = "lofi beats"}]
+# reply = "Study mode on, boss. Lofi is playing."
+#
+# [[command]]
+# say   = ["good night", "i'm going to sleep"]
+# do    = [{tool = "pause_media"},
+#          {tool = "set_alarm", when = "7 am tomorrow", label = "Wake up"},
+#          {tool = "dark_mode", mode = "on"}]
+# reply = "Good night, Lakshya. Alarm set for seven."
+#
+# [[command]]
+# say   = ["tell mom i'm on my way"]
+# do    = [{tool = "send_whatsapp", contact_name = "Mom", message = "On my way!"}]
